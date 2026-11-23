@@ -81,6 +81,19 @@
     .grade.error { color: var(--red); }
     .badge.muted { background: rgba(159, 177, 197, .1); color: var(--muted); }
     .badge.warn { background: rgba(255, 209, 102, .1); color: var(--yellow); }
+    .grade.good { color: var(--green); }
+    .grade.fair { color: var(--yellow); }
+    .grade.poor { color: var(--red); }
+    .badge.good { background: rgba(114, 229, 154, .1); color: var(--green); }
+    .badge.poor { background: rgba(255, 107, 122, .12); color: var(--red); }
+    .finding { margin-top: 12px; padding: 14px 16px; background: var(--panel-2); border-left: 3px solid var(--cyan); border-radius: 10px; line-height: 1.6; }
+    .finding.warning { border-left-color: var(--yellow); }
+    .finding.critical { border-left-color: var(--red); }
+    .finding strong { display: block; margin-bottom: 4px; }
+    .finding p { margin: 0; color: var(--muted); font-size: 14px; }
+    .finding .evidence { margin-top: 6px; font-size: 12px; color: var(--text); opacity: .8; }
+    .finding .uncertainty { margin-top: 4px; font-size: 12px; }
+    .stars.empty { color: var(--gray); }
     .run-info { margin: 14px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 13px; line-height: 1.8; }
     .value { margin-top: 22px; white-space: nowrap; font-size: clamp(22px, 2.2vw, 30px); font-weight: 850; letter-spacing: -.04em; }
     .unit { font-size: 13px; color: var(--muted); font-weight: 500; }
@@ -115,7 +128,7 @@
   <main class="shell">
     <header>
       <div class="brand"><span class="mark">✚</span><span>NetDoctor</span></div>
-      <span class="week">Week 2 · Live measurement</span>
+      <span class="week">Week 3 · Live measurement + analysis</span>
     </header>
 
     <section class="hero">
@@ -135,7 +148,7 @@
           <div class="grade idle" id="grade">측정 전</div>
           <p id="status-text">진단 시작을 누르면 실제 측정을 실행합니다.</p>
         </div>
-        <span class="badge muted" id="badge">● 규칙 기반 판정은 3주차에 추가</span>
+        <span class="badge muted" id="badge">● 측정 대기 중</span>
       </aside>
     </section>
 
@@ -144,17 +157,17 @@
 
     <div class="section-title"><h2>사용 경험 예측</h2><span>지표 조합에 근거한 설명</span></div>
     <section class="lower">
-      <article class="panel services">
-        <div class="service"><div><strong>웹 브라우징</strong><small>3주차 규칙 기반 진단 연결 후 표시됩니다.</small></div><span class="stars">—</span></div>
-        <div class="service"><div><strong>1080p 스트리밍</strong><small>3주차 규칙 기반 진단 연결 후 표시됩니다.</small></div><span class="stars">—</span></div>
-        <div class="service"><div><strong>4K 스트리밍</strong><small>3주차 규칙 기반 진단 연결 후 표시됩니다.</small></div><span class="stars">—</span></div>
-        <div class="service"><div><strong>화상회의</strong><small>3주차 규칙 기반 진단 연결 후 표시됩니다.</small></div><span class="stars">—</span></div>
+      <article class="panel services" id="services">
+        <div class="service"><div><strong>웹 브라우징</strong><small>측정 후 표시됩니다.</small></div><span class="stars empty">☆☆☆☆☆</span></div>
+        <div class="service"><div><strong>1080p 스트리밍</strong><small>측정 후 표시됩니다.</small></div><span class="stars empty">☆☆☆☆☆</span></div>
+        <div class="service"><div><strong>4K 스트리밍</strong><small>측정 후 표시됩니다.</small></div><span class="stars empty">☆☆☆☆☆</span></div>
+        <div class="service"><div><strong>화상회의</strong><small>측정 후 표시됩니다.</small></div><span class="stars empty">☆☆☆☆☆</span></div>
       </article>
       <article class="panel diagnosis">
-        <h2>측정 정보</h2>
-        <div class="diagnosis-box"><strong id="info-title">아직 측정하지 않았습니다.</strong><p id="info-text">측정이 끝나면 대상, 소요 시간, 참고 사항이 여기에 표시됩니다.</p></div>
+        <h2>NetDoctor의 설명</h2>
+        <div id="findings"><div class="finding"><strong>아직 측정하지 않았습니다.</strong><p>진단 시작을 누르면 측정값에 규칙을 적용해 병목 후보와 근거를 설명합니다.</p></div></div>
         <ul class="run-info" id="run-info"></ul>
-        <p class="notice">※ 위 값은 실제 측정 결과입니다. 원인 추정과 개선 방향 설명은 3주차 규칙 기반 진단에서 추가됩니다.</p>
+        <p class="notice" id="uncertainty">※ 규칙 기반 추정이며 원인을 확정하지 않습니다. 한 대상·한 시점의 측정이라는 한계가 있습니다.</p>
       </article>
     </section>
     <footer>NetDoctor does not inspect personal traffic. Measure only networks and servers you are authorized to test.</footer>
@@ -226,27 +239,61 @@
       $('badge').textContent = badge;
     }
 
+    function stars(n, max) {
+      return '★'.repeat(n) + '☆'.repeat(Math.max(0, max - n));
+    }
+
+    function evidenceText(items) {
+      return (items || []).map((e) => e.value === null || e.value === undefined
+        ? `${e.label} ${STATUS_TEXT[e.status] || e.status}`
+        : `${e.label} ${fmt(e.value)} ${e.unit}`).join(' · ');
+    }
+
+    function renderAnalysis(analysis) {
+      const services = $('services');
+      services.replaceChildren();
+      for (const rating of analysis.suitability) {
+        const row = el('div', 'service');
+        const text = el('div');
+        text.append(el('strong', '', rating.label), el('small', '', rating.assessment));
+        row.title = rating.uncertainty;
+        row.append(text, el('span', 'stars' + (rating.stars ? '' : ' empty'), stars(rating.stars, rating.maximum_stars)));
+        services.append(row);
+      }
+      const box = $('findings');
+      box.replaceChildren();
+      for (const finding of analysis.findings) {
+        const card = el('div', 'finding ' + finding.severity);
+        card.append(el('strong', '', finding.title), el('p', '', finding.explanation));
+        const ev = evidenceText(finding.evidence);
+        if (ev) card.append(el('div', 'evidence', '근거: ' + ev));
+        card.append(el('p', 'uncertainty', '불확실성: ' + finding.uncertainty));
+        box.append(card);
+      }
+      $('uncertainty').textContent = '※ 규칙 기반 추정이며 원인을 확정하지 않습니다. ' + analysis.uncertainty;
+    }
+
     function renderInfo(result) {
       const ms = new Date(result.finished_at) - new Date(result.started_at);
-      $('info-title').textContent = `${result.target_name} (${result.target_host})`;
-      $('info-text').textContent = `${result.repetitions_requested}회 반복 측정, 소요 ${(ms / 1000).toFixed(1)}초`;
       const list = $('run-info');
       list.replaceChildren();
-      list.append(el('li', '', '측정 시각: ' + new Date(result.started_at).toLocaleString('ko-KR')));
+      list.append(el('li', '', `대상: ${result.target_name} (${result.target_host})`));
+      list.append(el('li', '', `${result.repetitions_requested}회 반복 · 소요 ${(ms / 1000).toFixed(1)}초 · ${new Date(result.started_at).toLocaleString('ko-KR')}`));
       for (const note of result.notes || []) list.append(el('li', '', '참고: ' + note));
     }
 
     function renderResult(result) {
       renderMetrics(result.metrics, result.repetitions_requested);
       renderInfo(result);
-      const counted = result.metrics.filter((m) => m.status !== 'unavailable');
-      const ok = counted.filter((m) => m.status === 'success').length;
-      const bad = counted.filter((m) => m.status !== 'success').length;
-      setStatus('', '측정 완료',
-        `측정 가능한 지표 ${counted.length}개 중 ${ok}개 성공` + (bad ? `, ${bad}개는 일부 또는 전부 실패했습니다.` : '.'),
-        bad ? '● 실패한 지표의 사유를 확인하세요' : '● 규칙 기반 판정은 3주차에 추가',
-        bad ? 'warn' : 'muted');
-      $('grade').style.color = bad ? 'var(--yellow)' : 'var(--green)';
+      const a = result.analysis;
+      if (!a) {
+        setStatus('', '측정 완료', '분석 결과가 없습니다.', '● 분석 없음', 'warn');
+        return;
+      }
+      renderAnalysis(a);
+      const badgeKind = { good: 'good', fair: 'warn', poor: 'poor' }[a.overall_rating] || 'muted';
+      const badge = a.primary_bottleneck === '없음' ? '● 주요 병목 없음' : '● 주요 병목 추정: ' + a.primary_bottleneck;
+      setStatus(a.overall_rating, a.overall_label, a.summary, badge, badgeKind);
     }
 
     async function api(path, options) {
@@ -291,7 +338,6 @@
       const repetitions = Number($('repetitions').value);
       button.disabled = true;
       button.textContent = '측정 중…';
-      $('grade').style.color = '';
       const started = Date.now();
       setStatus('running', '측정 중', `${repetitions}회 반복 측정 중입니다… 0초`, '● 실제 네트워크 요청 전송 중', 'muted');
       const timer = setInterval(() => {

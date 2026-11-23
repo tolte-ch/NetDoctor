@@ -17,6 +17,7 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import Any, Callable
 
+from .analysis import analyze
 from .config import AppConfig
 from .measurement import run_diagnostics
 from .models import RunResult
@@ -64,7 +65,7 @@ class DashboardState:
 class DashboardHandler(http.server.SimpleHTTPRequestHandler):
     """Serves ``netdoctor/web`` and the ``/api/*`` endpoints."""
 
-    server_version = "NetDoctorDashboard/0.3"
+    server_version = "NetDoctorDashboard/0.4"
 
     def __init__(self, *args: Any, state: DashboardState, **kwargs: Any) -> None:
         self.state = state
@@ -143,6 +144,8 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
             return
         try:
             result = self.state.measure(config)
+            if result.analysis is None:
+                result = replace(result, analysis=analyze(result), schema_version="1.2")
             self.state.last_result = result
         except Exception as error:  # keep the server alive and report the cause
             self.log_error("measurement crashed: %r", error)
