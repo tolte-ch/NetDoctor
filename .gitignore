@@ -10,3 +10,6 @@ build/
 coverage.xml
 .coverage
 results/
+.env
+.env.*
+!.env.example

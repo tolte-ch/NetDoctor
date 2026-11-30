@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import argparse
-import functools
-import http.server
+import ipaddress
 import sys
+from contextlib import nullcontext
 from dataclasses import replace
 from pathlib import Path
 from typing import Sequence
@@ -43,9 +43,11 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="hide per-run progress messages",
     )
-    dashboard = commands.add_parser("dashboard", help="serve the dashboard wireframe")
+    dashboard = commands.add_parser("dashboard", help="serve the local diagnostic dashboard")
     dashboard.add_argument("--host", default="127.0.0.1")
     dashboard.add_argument("--port", type=int, default=8000)
+    dashboard.add_argument("--local-test", action="store_true", help="start an in-process target")
+    dashboard.add_argument("--history", type=Path, default=Path("results/dashboard.sqlite3"))
     return parser
 
 
@@ -125,24 +127,41 @@ def _print_measured(result: RunResult) -> None:
     _print_analysis(result)
 
 
-def _serve_dashboard(host: str, port: int) -> int:
-    if not 1 <= port <= 65535:
+def _serve_dashboard(args, config: AppConfig) -> int:
+    if not 1 <= args.port <= 65535:
         raise ValueError("port must be between 1 and 65535")
-    web_root = Path(__file__).resolve().parent / "web"
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(web_root))
+    if args.host not in {"127.0.0.1", "localhost"}:
+        raise ValueError("dashboard host must be 127.0.0.1 or localhost")
+    if args.local_test and args.config:
+        raise ValueError("choose --local-test or --config")
     try:
-        server = http.server.ThreadingHTTPServer((host, port), handler)
-    except OSError as error:
-        raise ValueError(f"could not start dashboard server: {error}") from error
-    print(f"NetDoctor dashboard: http://{host}:{port}")
-    print("종료하려면 Ctrl+C를 누르세요.")
+        import uvicorn
+
+        from .dashboard import create_app
+        from .llm import configured_backend
+    except ModuleNotFoundError as error:
+        raise ValueError("install dashboard dependencies: python -m pip install -e .[web]") from error
+
+    from .local_target import local_target
+
     try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        print("\nDashboard stopped.")
-    finally:
-        server.server_close()
-    return 0
+        with local_target() if args.local_test else nullcontext(config) as target_config:
+            host = target_config.target.host
+            try:
+                loopback = ipaddress.ip_address(host).is_loopback
+            except ValueError:
+                loopback = host.rstrip(".").lower() == "localhost"
+            app = create_app(
+                target_config, args.history,
+                allow_measurement=args.local_test or bool(args.config),
+                measured_scope="loopback" if loopback else "network",
+                backend=configured_backend(),
+            )
+            server = uvicorn.Server(uvicorn.Config(app, host=args.host, port=args.port))
+            server.run()
+            return 0 if server.started else 2
+    except SystemExit as error:
+        return 0 if error.code == 0 else 2
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -182,7 +201,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             else:
                 _print_measured(result)
         elif args.command == "dashboard":
-            return _serve_dashboard(args.host, args.port)
+            return _serve_dashboard(args, config)
     except ValueError as error:
         print(f"설정 오류: {error}", file=sys.stderr)
         return 2

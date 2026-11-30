@@ -3,7 +3,7 @@
 NetDoctor는 DNS 조회, TCP 연결, HTTP 응답 시작 시간(TTFB), 다운로드 처리율,
 RTT를 측정해 사용자가 이해할 수 있는 말로 네트워크 상태를 설명하는 프로젝트입니다.
 
-현재 저장소에는 1~2주차 골격·측정 엔진과 **3주차 설명 가능한 분석기**가 구현되어 있습니다.
+현재 저장소에는 규칙 기반 분석기와 **4주차 측정 대시보드 및 선택형 Kimi 연동**이 구현되어 있습니다.
 실제 측정은 반드시 본인이 관리하거나 측정을 허용받은 서버에만 사용해야 합니다.
 
 ## 빠른 시작
@@ -16,11 +16,37 @@ python -m netdoctor plan
 python -m netdoctor demo
 python -m netdoctor demo --json
 python -m netdoctor --config config/local-test.json measure
-python -m netdoctor dashboard --port 8000
 ```
 
-마지막 명령을 실행한 뒤 <http://127.0.0.1:8000>을 열면 대시보드 초안을 볼 수
-있습니다. 종료할 때는 `Ctrl+C`를 누릅니다.
+## 대시보드와 Kimi
+
+```powershell
+py -3.15 -m pip install -e ".[web]"
+py -3.15 -m netdoctor dashboard --local-test --port 8000
+```
+
+설치된 Python 버전에 맞게 `-3.15`를 바꿔도 됩니다. 브라우저에서
+<http://127.0.0.1:8000>을 열고 **실측 시작**을 누르면 같은 프로세스에 뜬 임시 HTTP
+서버를 측정합니다. 실제 인터넷 품질을 확인하려면 권한이 있는 측정 대상의 설정 파일을
+`--config`로 지정하세요. 두 옵션을 모두 생략하면 예시 결과만 실행할 수 있습니다.
+기록은 `results/dashboard.sqlite3`에 최대 50개 저장되며 화면에는 최근 20개가 표시됩니다.
+같은 대상의 이전 결과를 선택하면 지표별 중앙값 차이를 확인할 수 있습니다.
+종료할 때는 `Ctrl+C`를 누릅니다.
+
+Kimi를 켜려면 서버를 시작하는 PowerShell에서 새 키를 입력하세요.
+
+```powershell
+$env:MOONSHOT_API_KEY = Read-Host -MaskInput "새 Moonshot API 키"
+$env:MOONSHOT_MODEL = "kimi-k2.6"
+py -3.15 -m netdoctor dashboard --local-test --port 8000
+```
+
+`-MaskInput`은 PowerShell 7.2 이상에서 사용할 수 있습니다. 키는 서버 환경변수에서 읽습니다.
+**진단 설명 보기**, **질문 보내기**를 눌렀을 때만 진단 요약과 질문을 Moonshot에
+전송합니다. 질문 입력란에는 개인정보나 인증 정보를 넣지 마세요. Kimi는 진단 근거 ID를
+선택하고, 서버가 실제 측정값과 안내 문장을 표시합니다. 키가 없거나 API 요청·응답 검증에
+실패하면 기본 설명으로 전환됩니다. 환경변수를 지우고 다시 실행해 폴백을 확인할 수 있습니다.
+브라우저 UI는 로컬에서 사용하는 구성이며, 실측은 대시보드 서버가 실행되는 컴퓨터에서 수행합니다.
 
 설치형 명령을 사용하고 싶다면 다음과 같이 개발 모드로 설치합니다.
 
@@ -123,7 +149,9 @@ python -m unittest discover -s tests -v
 - [x] 실제 측정 CLI와 JSON 파일 저장
 - [x] 근거와 불확실성을 포함한 규칙 기반 진단
 - [x] 웹·1080p·4K·화상회의 적합도 평가
-- [ ] 실제 측정 API와 대시보드 연결
+- [x] 실제 측정 API, 진행률, 표본 그래프와 대시보드 연결
+- [x] 로컬 기록 저장과 이전 실행 비교
+- [x] Kimi 기반 근거 선택 설명·질의응답과 기본 설명 폴백
 
 ## 안전 원칙
 

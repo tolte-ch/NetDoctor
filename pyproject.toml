@@ -4,18 +4,24 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "netdoctor"
-version = "0.3.0"
+version = "0.4.0"
 description = "Explainable network quality diagnostics"
 readme = "README.md"
 requires-python = ">=3.11"
 authors = [{ name = "tolte-ch" }]
 dependencies = []
 
+[project.optional-dependencies]
+web = ["fastapi>=0.115,<1", "uvicorn>=0.34,<1", "httpx>=0.28,<1"]
+
 [project.scripts]
 netdoctor = "netdoctor.cli:main"
 
 [tool.setuptools.package-data]
-netdoctor = ["web/*.html"]
+netdoctor = ["web/*.html", "web/*.js"]
+
+[tool.setuptools.packages.find]
+include = ["netdoctor*"]
 
 [tool.ruff]
 line-length = 100

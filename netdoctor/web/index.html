@@ -91,67 +91,70 @@
       .intro, .status { padding: 24px; }
       .week { display: none; }
     }
+    [hidden] { display: none !important; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
+    .actions label { width: 100%; }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    .samples { display: flex; align-items: end; gap: 4px; height: 40px; margin: 12px 0; }
+    .samples span { flex: 1; background: var(--cyan); border-radius: 3px 3px 0 0; }
+    .metric { overflow-wrap: anywhere; }
+    #history button { margin: 4px 0; text-align: left; }
+    #comparison li { margin: 6px 0; }
   </style>
 </head>
 <body>
   <main class="shell">
-    <header>
-      <div class="brand"><span class="mark">✚</span><span>NetDoctor</span></div>
-      <span class="week">Week 1 · Dashboard wireframe</span>
-    </header>
-
+    <header><div class="brand"><span class="mark" aria-hidden="true">✚</span>NetDoctor</div></header>
     <section class="hero">
       <div class="panel intro">
-        <div class="eyebrow">Network quality diagnostics</div>
-        <h1>인터넷 상태를<br>숫자보다 쉽게.</h1>
-        <p>DNS부터 다운로드까지 단계별로 측정하고, 느린 원인을 사용자가 이해할 수 있는 언어로 설명합니다.</p>
-        <div class="controls">
-          <input class="field" value="https://example.com" aria-label="측정 대상">
-          <select class="field" aria-label="반복 횟수"><option>5회</option><option>7회</option><option>10회</option></select>
-          <button class="primary" id="diagnose">진단 시작</button>
+        <h1>네트워크 품질 진단</h1>
+        <p id="target"></p>
+        <div class="actions">
+          <button class="primary" id="measure" disabled>실측 시작</button>
+          <button class="primary" id="demo" disabled>예시 결과 보기</button>
         </div>
+        <p id="progress" role="status">설정을 불러오는 중입니다.</p>
       </div>
       <aside class="panel status">
-        <div>
-          <div class="status-title">현재 네트워크 상태</div>
-          <div class="grade">좋음</div>
-          <p>주요 지표가 안정적인 범위입니다.<br>일반적인 온라인 활동에 충분합니다.</p>
-        </div>
-        <span class="badge">● 주요 병목 없음</span>
+        <div class="status-title">종합 평가</div>
+        <div class="grade" id="grade">—</div>
+        <p id="summary">진단을 시작하면 결과가 표시됩니다.</p>
+        <span class="badge" id="scope" hidden></span>
       </aside>
     </section>
-
-    <div class="section-title"><h2>핵심 측정값</h2><span>대표값: 중앙값 · 단위별 범위 표시</span></div>
-    <section class="metrics" aria-label="핵심 측정값">
-      <article class="panel metric"><div class="metric-label"><span>DNS</span><i class="dot"></i></div><div class="value">12.2 <span class="unit">ms</span></div><div class="range">11.8–13.1 ms</div></article>
-      <article class="panel metric"><div class="metric-label"><span>TCP 연결</span><i class="dot"></i></div><div class="value">20.8 <span class="unit">ms</span></div><div class="range">20.2–22.1 ms</div></article>
-      <article class="panel metric"><div class="metric-label"><span>TTFB</span><i class="dot"></i></div><div class="value">71.8 <span class="unit">ms</span></div><div class="range">69.2–75.1 ms</div></article>
-      <article class="panel metric"><div class="metric-label"><span>RTT</span><i class="dot"></i></div><div class="value">18.0 <span class="unit">ms</span></div><div class="range">17.5–19.1 ms</div></article>
-      <article class="panel metric"><div class="metric-label"><span>다운로드</span><i class="dot"></i></div><div class="value">72.1 <span class="unit">Mbps</span></div><div class="range">70.2–73.0 Mbps</div></article>
+    <div id="result" hidden>
+      <div class="section-title"><h2>핵심 측정값</h2><span>중앙값 · 표본별 그래프</span></div>
+      <section id="metrics" class="metrics" aria-label="핵심 측정값"></section>
+      <div class="section-title"><h2>서비스 적합도와 진단 근거</h2></div>
+      <section class="lower">
+        <article class="panel services" id="ratings"></article>
+        <article class="panel diagnosis">
+          <h2 id="bottleneck"></h2>
+          <div id="findings"></div>
+          <p class="notice" id="uncertainty"></p>
+        </article>
+      </section>
+      <div class="section-title"><h2>AI 설명과 질문</h2></div>
+      <section class="panel diagnosis">
+        <p id="ai-mode"></p>
+        <button id="explain" class="primary">진단 설명 보기</button>
+        <form id="ask" class="actions">
+          <label for="question">현재 결과에 대해 질문하기</label>
+          <input id="question" class="field" required maxlength="400" placeholder="예: 왜 4K 적합도가 낮나요?">
+          <button id="ask-submit" class="primary">질문 보내기</button>
+        </form>
+        <p id="answer" role="status"></p>
+        <ul id="citations"></ul>
+      </section>
+    </div>
+    <div class="section-title"><h2>최근 진단 기록</h2></div>
+    <section class="panel diagnosis">
+      <ul id="history"></ul>
+      <label for="previous">비교할 결과</label>
+      <select class="field" id="previous"></select>
+      <div id="comparison" role="status"></div>
     </section>
-
-    <div class="section-title"><h2>사용 경험 예측</h2><span>지표 조합에 근거한 설명</span></div>
-    <section class="lower">
-      <article class="panel services">
-        <div class="service"><div><strong>웹 브라우징</strong><small>DNS와 응답 시작 시간이 안정적입니다.</small></div><span class="stars">★★★★★</span></div>
-        <div class="service"><div><strong>1080p 스트리밍</strong><small>충분한 처리율 여유가 있습니다.</small></div><span class="stars">★★★★★</span></div>
-        <div class="service"><div><strong>4K 스트리밍</strong><small>다른 기기 사용량에 따라 달라질 수 있습니다.</small></div><span class="stars">★★★★☆</span></div>
-        <div class="service"><div><strong>화상회의</strong><small>RTT가 낮고 변동 폭이 작습니다.</small></div><span class="stars">★★★★★</span></div>
-      </article>
-      <article class="panel diagnosis">
-        <h2>NetDoctor의 설명</h2>
-        <div class="diagnosis-box"><strong>뚜렷한 병목이 보이지 않습니다.</strong><p>다운로드 처리율이 충분하고, DNS·TCP·RTT 측정값도 안정적입니다. 현재 상태에서는 1080p 영상과 화상회의를 원활하게 사용할 가능성이 높습니다.</p></div>
-        <p class="notice">※ 화면의 값은 1주차 UI 검토를 위한 예시이며 실제 네트워크 측정값이 아닙니다.</p>
-      </article>
-    </section>
-    <footer>NetDoctor does not inspect personal traffic. Measure only networks and servers you are authorized to test.</footer>
   </main>
-  <script>
-    document.querySelector('#diagnose').addEventListener('click', (event) => {
-      const button = event.currentTarget;
-      button.textContent = '2주차에 연결 예정';
-      setTimeout(() => { button.textContent = '진단 시작'; }, 1800);
-    });
-  </script>
+  <script src="/dashboard.js" defer></script>
 </body>
 </html>
