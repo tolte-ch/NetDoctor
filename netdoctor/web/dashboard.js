@@ -148,8 +148,12 @@ async function answer(kind, body) {
   try {
     const reply = await api('/api/runs/' + runId + '/' + kind, body);
     if (current.run_id !== runId) return;
+    const fallbackLabels = {
+      provider_error: 'Kimi 응답 실패 · 기본 설명',
+      empty_evidence: 'Kimi가 근거를 선택하지 않아 기본 설명을 표시합니다'
+    };
     const source = reply.source === 'kimi' ? 'Kimi 기반' :
-      (reply.fallback_reason === 'provider_error' ? 'Kimi 응답 실패 · 기본 설명' : '기본 설명');
+      (fallbackLabels[reply.fallback_reason] || '기본 설명');
     byId('answer').textContent = source + ' · ' + reply.answer + ' ' + reply.uncertainty;
     byId('citations').replaceChildren(...reply.evidence.map(item => element('li', item.text)));
   } catch (error) {

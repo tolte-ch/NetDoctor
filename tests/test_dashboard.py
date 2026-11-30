@@ -58,7 +58,7 @@ class DashboardTests(unittest.TestCase):
     def test_kimi_transport_validation_and_fallback(self):
         with tempfile.TemporaryDirectory() as folder:
             app = create_app(load_config(), Path(folder) / "history.db",
-                             backend=KimiBackend("fake-token", "kimi-k2.6"))
+                             backend=KimiBackend("fake-token", "k3.1-pro", "https://api.kimi.ai/coding/v1"))
             with TestClient(app, base_url="http://localhost") as client:
                 path, _ = complete(client, "demo")
                 with patch("netdoctor.llm.httpx.post") as post:
@@ -70,6 +70,21 @@ class DashboardTests(unittest.TestCase):
                     self.assertEqual(reply.json()["source"], "kimi")
                     self.assertEqual(reply.json()["evidence"][0]["id"], "metric:rtt_ms")
                     self.assertNotIn("example.com", str(post.call_args.kwargs["json"]))
+                    post.return_value.json.return_value["choices"][0]["message"]["content"] = (
+                        '{"evidence_ids":[]}'
+                    )
+                    summary = client.post(path + "/explanation", json={}, headers=HEADERS).json()
+                    self.assertEqual(summary["source"], "template")
+                    self.assertEqual(summary["fallback_reason"], "empty_evidence")
+                    self.assertEqual(summary["evidence"][0]["id"], "overall")
+                    summary_prompt = post.call_args.kwargs["json"]["messages"][0]["content"]
+                    self.assertIn("Always select at least one", summary_prompt)
+                    unanswered = client.post(
+                        path + "/ask", json={"question": "RTT?"}, headers=HEADERS
+                    ).json()
+                    self.assertEqual(unanswered["source"], "kimi")
+                    self.assertEqual(unanswered["evidence"], [])
+                    self.assertIsNone(unanswered["fallback_reason"])
                     post.return_value.json.return_value["choices"][0]["message"]["content"] = (
                         '{"evidence_ids":["invented"]}'
                     )
