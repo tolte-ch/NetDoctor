@@ -36,7 +36,7 @@ py -3.15 -m netdoctor dashboard --local-test --port 8000
 Kimi를 켜려면 서버를 시작하는 PowerShell에서 새 키를 입력하세요.
 
 ```powershell
-$env:MOONSHOT_API_KEY = Read-Host -MaskInput "새 Moonshot API 키"
+$env:KIMI_API_KEY = Read-Host -MaskInput "Kimi API 키"
 $env:MOONSHOT_MODEL = "kimi-k2.6"
 py -3.15 -m netdoctor dashboard --local-test --port 8000
 ```
