@@ -69,6 +69,7 @@ class DashboardTests(unittest.TestCase):
                     reply = client.post(path + "/ask", json={"question": "RTT?"}, headers=HEADERS)
                     self.assertEqual(reply.json()["source"], "kimi")
                     self.assertEqual(reply.json()["evidence"][0]["id"], "metric:rtt_ms")
+                    self.assertEqual(post.call_args.kwargs["timeout"], 30.0)
                     self.assertNotIn("example.com", str(post.call_args.kwargs["json"]))
                     post.return_value.json.return_value["choices"][0]["message"]["content"] = (
                         '{"evidence_ids":[]}'

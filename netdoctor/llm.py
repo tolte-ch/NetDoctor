@@ -54,7 +54,7 @@ class KimiBackend:
             f"{self.base_url}/chat/completions",
             json=payload,
             headers={"Authorization": f"Bearer {self.key}"},
-            timeout=12.0,
+            timeout=30.0,
         )
         response.raise_for_status()
         choice = response.json()["choices"][0]
